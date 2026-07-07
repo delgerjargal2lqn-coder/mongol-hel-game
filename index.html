@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Монгол хэлний зөв бичих дүрмийн апп</title>
+  
+  <!-- Tailwind CSS-ийн хурдан холболт -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React болон Babel (HTML дотор шууд JSX ажиллуулахад зориулав) -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google Fonts - Будмал хөөрхөн фонт нэмэх -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;700&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Nunito', 'Comfortaa', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-amber-50 text-slate-800 antialiased min-h-screen">
+
+  <div id="root"></div>
+
+  <!-- React код эхлэх хэсэг -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Дүрмийн мэдээллийн сан
+    const GRAMMAR_RULES = [
+      {
+        id: 'vowels',
+        title: 'Эгшиг зохицох хууль',
+        icon: '🌸',
+        summary: 'Монгол хэлэнд эр үгэнд эр эгшиг, эм үгэнд эм эгшиг залгадаг тухай хамгийн чухал дүрэм.',
+        shortExplain: 'Эр эгшигт: А, О, У, Я, Ё, Ю(а) орно. Эм эгшигт: Э, Ө, Ү, Е, Ю(ү) орно. Эр үгэнд эр эгшиг, эм үгэнд эм эгшиг залгаж бичнэ. Саармаг эгшиг И нь аль алинд нь залгагдана.',
+        examples: [
+          { correct: 'гар - гараар', incorrect: 'гар - гэрээр', tip: 'Гар нь эр үг тул "аар" эр дагавар залгана.' },
+          { correct: 'гэр - gэгэрээр', incorrect: 'гэр - гараар', tip: 'Гэр нь эм үг тул "ээр" эм дагавар залгана.' }
+        ]
+      },
+      {
+        id: 'molor_baavar',
+        title: 'Долоон эгшигт гийгүүлэгч',
+        icon: '🐻',
+        summary: 'М, Н, Г, Л, Б, В, Р буюу "Молор Баавар" гийгүүлэгчийн дүрэм.',
+        shortExplain: 'Эдгээр 7 гийгүүлэгчийн араас заавал богино (балархай) эгшиг бичиж хэлнэ. Хэрэв эгшиг бичихгүй бол үг буруу уншигдана.',
+        examples: [
+          { correct: 'аварга', incorrect: 'аврга', tip: 'в, р гийгүүлэгчийн хооронд балархай эгшиг "а" заавал орно.' },
+          { correct: 'номтой', incorrect: 'номотой', tip: 'Эгшигт гийгүүлэгч "м"-ийн дараа шууд "т" орж болно.' }
+        ]
+      },
+      {
+        id: 'i_y',
+        title: '"И" ба "Ы" эгшгийн дүрэм',
+        icon: '✍️',
+        summary: 'Эр үгний харьяалахын тийн ялгалын "Ы", эм үгний "И" залгах дүрэм.',
+        shortExplain: 'Эр үгэнд зөвхөн "Ы" (бусад тохиолдолд ий), эм үгэнд зөвхөн "И" эсвэл "ИЙ" бичнэ. Мөн зөөлөрсөн гийгүүлэгчээр төгссөн эр үгэнд "ий" залгаж болно.',
+        examples: [
+          { correct: 'ахын ном', incorrect: 'ахийн ном', tip: 'Ах нь эр үг тул "ын" залгана.' },
+          { correct: 'дүүгийн цүнх', incorrect: 'дүүгын цүнх', tip: 'Дүү нь эм үг тул "ийн" залгана.' }
+        ]
+      },
+      {
+        id: 'soft_sign',
+        title: 'Зөөлрүүлэх тэмдэг "И" болох дүрэм',
+        icon: '🎈',
+        summary: 'Зөөлний тэмдэгтэй үгэнд эгшгээр эхэлсэн залгавар залгахад зөөлний тэмдэг "И" болон хувирдаг.',
+        shortExplain: 'Зөөлний тэмдэг "ь" орсон үгэнд урт эгшиг эсвэл хос эгшгээр эхэлсэн залгавар залгахад "ь" нь "и" болон хувирч, залгавар нь залгагдана.',
+        examples: [
+          { correct: 'барь + ий = бариад', incorrect: 'барь + ий = барьиад', tip: 'Зөөлний тэмдэг "ь" нь "и" болж хувирчээ.' },
+          { correct: 'холь + оод = холиод', incorrect: 'холь + оод = холиоод', tip: '"ь" нь "и" болж "оод" залгавар "од" болж цомхотгов.' }
+        ]
+      }
+    ];
+
+    // Алдаа засах дасгалууд
+    const SPELLING_CHALLENGES = [
+      {
+        id: 1,
+        sentence: "Манай багшаа бидэнд гоё үлгэр уншиж өгсөн.",
+        mistake: "багшаа",
+        correctWord: "багш аа",
+        explanation: "Хүндэтгэж дуудахад 'аа, ээ, оо, өө' нөхцөлийг тусдаа бичнэ. Жишээ нь: багш аа, ээж ээ, аав аа.",
+        level: "3-р анги"
+      },
+      {
+        id: 2,
+        sentence: "Бид өнөөдөр ангиараа музей үзхээр явна.",
+        mistake: "үзхээр",
+        correctWord: "үзэхээр",
+        explanation: "Үйл үгэнд залгавар залгахад язгуурын эгшиг гээгдэхгүй. 'үз' гэдэг үгэнд залгавар залгахад 'үзэхээр' болно.",
+        level: "2-р анги"
+      },
+      {
+        id: 3,
+        sentence: "Тэр модны навч шарлаж эхэлжээ.",
+        mistake: "навч шарлаж",
+        correctWord: "навч шарлаж",
+        explanation: "Шарлаж гэхэд 'р' болон 'л'-ийн хооронд балархай эгшиг орохгүй.",
+        level: "4-р анги"
+      },
+      {
+        id: 4,
+        sentence: "Миний дүүгын зураг зурах дуртай харандаа.",
+        mistake: "дүүгын",
+        correctWord: "дүүгийн",
+        explanation: "'Дүү' бол эм үг тул эм үгэнд харьяалахын тийн ялгалын 'ийн' залгаврыг залгаж бичнэ.",
+        level: "3-р анги"
+      },
+      {
+        id: 5,
+        sentence: "Аав хөдөөнөөс ирхэд би маш их баярласан.",
+        mistake: "ирхэд",
+        correctWord: "ирэхэд",
+        explanation: "'Ир' гэдэг үгэнд '-эхэд' дагавар залгаж 'ирэхэд' гэж бүтэн эгшигтэй бичнэ.",
+        level: "2-р анги"
+      }
+    ];
+
+    // Цээжээр бичих анхны эхүүд
+    const INITIAL_DICTATION_TEXTS = [
+      {
+        id: 1,
+        title: "Намрын өдөр",
+        text: "Алтан намар ирлээ. Модны навчис шарлан унана. Шувууд дулаан орныг зорин ниснэ. Хүүхдүүд хичээлдээ цуглаж, шинэ ном дэвтрээ дэлгэлээ.",
+        grade: "2-р анги",
+        focus: "Эгшиг зохицох хууль, Балархай эгшиг"
+      },
+      {
+        id: 2,
+        title: "Миний хөөрхөн гөлөг",
+        text: "Манайд жижигхэн цагаан гөлөг бий. Би түүнийг Банхар гэж нэрлэсэн. Банхар минь сүүлээ шарван гүйхдээ маш хөгжилтэй харагддаг. Би түүнд өдөр бүр хоол өгч, хамт тоглодог.",
+        grade: "3-р анги",
+        focus: "Гийгүүлэгчийн дүрэм, Том үсэг"
+      },
+      {
+        id: 3,
+        title: "Ойн амьтад",
+        text: "Нэвсгэр цагаан цас ойд оржээ. Хэрэм модны мөчир дамжин гүйж, нарсны боргоцой мөлжинө. Харин залхуу баавгай дулаан үүрнээсээ цухуйлгүй бөх гэгч нь унтсаар л байна.",
+        grade: "4-р анги",
+        focus: "Урт эгшиг, Зөөлний тэмдгийн дүрэм"
+      }
+    ];
+
+    // Дүрмийн сорилын асуултууд
+    const QUIZ_QUESTIONS = [
+      {
+        question: "'Багш' гэдэг үгэнд хүндэтгэлийн 'аа' залгаварыг хэрхэн зөв залгах вэ?",
+        options: ["Багшаа", "Багш аа", "Багш яа", "Багш-аа"],
+        answer: "Багш аа",
+        tip: "Хүндэтгэж дуудахад тусдаа бичдэг шүү дээ."
+      },
+      {
+        question: "Дараах үгсийн аль нь 'Эгшиг зохицох хууль'-ийг зөрчсөн бэ?",
+        options: ["Ааваараа", "Оюутан", "Малчин", "Хичээлээр"],
+        answer: "Хичээлээр",
+        tip: "Хичээл гэдэг үгний 'аа' нь эр эгшиг, харин 'ээр' нь эм залгавар тул дүрэм зөрчсөн байна. Зөв нь 'Хичээлээр' биш 'Хичээлээр'."
+      },
+      {
+        question: "Зөөлний тэмдэгтэй 'Bath' гэдэг үгэнд 'оод/оод' залгавар залгавал юу болох вэ?",
+        options: ["Барьж", "Бариад", "Бариж", "Барьж уу"],
+        answer: "Бариад",
+        tip: "Зөөлний тэмдэг 'ь' нь 'и' болон хувирч, ардаас нь эгшиг залгана."
+      },
+      {
+        question: "Эр үгэнд харьяалахын тийн ялгалын ямар нөхцөл залгах вэ?",
+        options: ["-ийн", "-ын", "-ы", "-ий"],
+        answer: "-ын",
+        tip: "Эр үгэнд -ын, -ы залгаж, эм үгэнд -ийн, -ий залгана."
+      }
+    ];
+
+    // Exponential backoff ашиглан Gemini API дуудах туслах функц
+    const callGeminiAPI = async (prompt, systemPrompt = "", useJson = false) => {
+      const apiKey = ""; // Runtime-оос автоматаар авахаар хоосон үлдээнэ
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+      
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        systemInstruction: systemPrompt ? { parts: [{ text: systemPrompt }] } : undefined,
+      };
+
+      if (useJson) {
+        payload.generationConfig = {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              text: { type: "STRING" },
+              focus: { type: "STRING" },
+              grade: { type: "STRING" }
+            },
+            required: ["title", "text", "focus", "grade"]
+          }
+        };
+      }
+
+      let delay = 1000;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          }
+        } catch (error) {
+          // Илүүц лог хэвлэхгүйгээр дараагийн оролдлого руу шилжинэ
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay *= 2;
+      }
+      throw new Error("Уучлаарай, хиймэл оюуны багштай холбогдоход алдаа гарлаа. Сүлжээгээ шалгаад дахин оролдоно уу.");
+    };
+
+    // SVG Дүрс дүрслэлүүд (Lucide-ийн оронд 100% ажиллах тул хэрэглэхэд аюулгүй)
+    const SVGIcon = ({ type, className = "h-5 w-5" }) => {
+      const paths = {
+        home: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />,
+        book: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />,
+        volume: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />,
+        pen: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />,
+        star: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.907c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.906a1 1 0 00.95-.69l1.519-4.674z" />,
+        sparkles: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />,
+        help: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />,
+        check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />,
+        alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
+        eye: (
+          <g>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </g>
+        ),
+        eyeOff: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.878 10.414a3 3 0 00-4.243 4.243m-2.83-2.83a8.967 8.967 0 01-2.31-2.828l1.3-1.3M21 21l-3.56-3.56M1 1l3.56 3.56M12 5c4.477 0 8.268 2.943 9.542 7a9.01 9.01 0 01-2.3 2.83m-3.12 1.3A8.967 8.967 0 0112 19c-4.477 0-8.268-2.943-9.542-7a9.01 9.01 0 011.536-2.286" />,
+        refresh: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 12H18" />,
+        chevronRight: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />,
+        cross: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />,
+        loader: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 12H18" />,
+        send: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+      };
+
+      return (
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" className={className}>
+          {paths[type] || null}
+        </svg>
+      );
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('home');
+      const [userStars, setUserStars] = useState(15);
+      const [avatar, setAvatar] = useState('🐼');
+      const [nickname, setNickname] = useState('Мундаг сурагч');
+      const [isSettingName, setIsSettingName] = useState(false);
+      const [showNotification, setShowNotification] = useState(null);
+      const [dictationTexts, setDictationTexts] = useState(INITIAL_DICTATION_TEXTS);
+
+      const addStars = (amount, reason) => {
+        setUserStars(prev => prev + amount);
+        triggerNotification(`+${amount} Од авлаа! ${reason}`);
+      };
+
+      const triggerNotification = (text) => {
+        setShowNotification(text);
+        setTimeout(() => {
+          setShowNotification(null);
+        }, 3500);
+      };
+
+      return (
+        <div className="flex flex-col min-h-screen">
+          {/* Одны мэдэгдэл */}
+          {showNotification && (
+            <div className="fixed top-5 right-5 z-50 bg-gradient-to-r from-yellow-400 to-amber-500 text-white px-6 py-3 rounded-2xl shadow-xl flex items-center gap-2 animate-bounce border-2 border-white max-w-sm">
+              <SVGIcon type="sparkles" className="h-6 w-6 text-yellow-100 shrink-0" />
+              <span className="font-bold text-sm">{showNotification}</span>
+            </div>
+          )}
+
+          {/* Толгой хэсэг (Header) */}
+          <header className="bg-gradient-to-r from-sky-400 via-teal-400 to-emerald-400 text-white py-4 px-6 shadow-md rounded-b-[30px]">
+            <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+              
+              {/* Лого & Гарчиг */}
+              <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('home')}>
+                <div className="bg-white p-2.5 rounded-2xl text-3xl shadow-inner">📚</div>
+                <div>
+                  <h1 className="text-2xl md:text-3xl font-black tracking-wide drop-shadow-sm flex items-center gap-2">
+                    Алдаагүй бичиж сурцгаая!
+                  </h1>
+                  <p className="text-xs md:text-sm text-sky-100 font-medium">Google Sites-д зориулсан ухаалаг монгол хэлний багш</p>
+                </div>
+              </div>
+
+              {/* Хэрэглэгч & Оноо */}
+              <div className="flex items-center gap-4 bg-white/20 backdrop-blur-sm p-2 px-4 rounded-3xl border border-white/20">
+                <div className="flex items-center gap-2">
+                  <span className="text-3xl bg-white rounded-full p-1.5 shadow-sm leading-none">{avatar}</span>
+                  <div className="text-left">
+                    {isSettingName ? (
+                      <input
+                        type="text"
+                        value={nickname}
+                        onChange={(e) => setNickname(e.target.value)}
+                        onBlur={() => setIsSettingName(false)}
+                        autoFocus
+                        className="bg-white text-slate-800 text-sm px-2 py-0.5 rounded outline-none w-28 font-bold"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <span className="font-bold text-sm hover:underline cursor-pointer" onClick={() => setIsSettingName(true)}>
+                          {nickname}
+                        </span>
+                        <SVGIcon type="pen" className="h-3 w-3 text-sky-100 cursor-pointer" onClick={() => setIsSettingName(true)} />
+                      </div>
+                    )}
+                    <p className="text-xs text-emerald-100 font-semibold">Сурагч баатар</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 bg-yellow-400 text-slate-900 font-extrabold px-3 py-1.5 rounded-2xl shadow-md border-2 border-white">
+                  <SVGIcon type="star" className="h-4 w-4 fill-slate-900 stroke-none" />
+                  <span>{userStars} од</span>
+                </div>
+              </div>
+
+            </div>
+          </header>
+
+          {/* Навигаци */}
+          <main className="flex-grow max-w-4xl w-full mx-auto p-4 md:p-6">
+            <div className="flex flex-wrap justify-center gap-2 mb-6">
+              <TabButton active={activeTab === 'home'} onClick={() => setActiveTab('home')} icon="home" text="Нүүр" color="bg-sky-500" />
+              <TabButton active={activeTab === 'learn'} onClick={() => setActiveTab('learn')} icon="book" text="Дүрэм" color="bg-emerald-500" />
+              <TabButton active={activeTab === 'dictation'} onClick={() => setActiveTab('dictation')} icon="volume" text="Цээжээр бичих" color="bg-indigo-500" />
+              <TabButton active={activeTab === 'correction'} onClick={() => setActiveTab('correction')} icon="pen" text="Алдаа засах" color="bg-amber-500" />
+              <TabButton active={activeTab === 'quiz'} onClick={() => setActiveTab('quiz')} icon="help" text="Сорил" color="bg-rose-500" />
+              <TabButton active={activeTab === 'aiTutor'} onClick={() => setActiveTab('aiTutor')} icon="sparkles" text="✨ AI Багш" color="bg-purple-600" />
+            </div>
+
+            {/* Үндсэн Хэсэг */}
+            <div className="bg-white rounded-3xl p-6 shadow-xl border-4 border-amber-100 min-h-[450px]">
+              {activeTab === 'home' && (
+                <HomeScreen 
+                  onNavigate={setActiveTab} 
+                  avatar={avatar} 
+                  setAvatar={setAvatar} 
+                  nickname={nickname}
+                />
+              )}
+              {activeTab === 'learn' && <LearnScreen addStars={addStars} />}
+              {activeTab === 'dictation' && (
+                <DictationScreen 
+                  addStars={addStars} 
+                  dictationTexts={dictationTexts} 
+                  setDictationTexts={setDictationTexts} 
+                />
+              )}
+              {activeTab === 'correction' && <CorrectionScreen addStars={addStars} />}
+              {activeTab === 'quiz' && <QuizScreen addStars={addStars} />}
+              {activeTab === 'aiTutor' && <AiTutorScreen />}
+            </div>
+          </main>
+
+          <footer className="bg-slate-800 text-slate-400 py-6 text-center text-sm border-t border-slate-700 mt-12">
+            <p className="font-medium">Бага ангийн сурагчдад зориулсан ухаалаг монгол хэлний багш</p>
+            <p className="text-xs text-slate-500 mt-1">Хөгжилтэй аргаар дүрмээ бататгая! © 2026</p>
+          </footer>
+        </div>
+      );
+    }
+
+    // Таб сонгох товч
+    function TabButton({ active, onClick, icon, text, color }) {
+      return (
+        <button
+          onClick={onClick}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all transform hover:scale-105 active:scale-95 shadow-sm ${
+            active 
+              ? `${color} text-white ring-4 ring-offset-2 ring-amber-100` 
+              : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <SVGIcon type={icon} className="h-4 w-4" />
+          <span>{text}</span>
+        </button>
+      );
+    }
+
+    // 1. НҮҮР ХУУДАС
+    function HomeScreen({ onNavigate, avatar, setAvatar, nickname }) {
+      const avatarsList = ['🐼', '🐰', '🦊', '🦁', '🦉', '🐱', '🐶', '🦄'];
+      
+      return (
+        <div className="space-y-8 animate-fade-in">
+          <div className="bg-gradient-to-br from-amber-100 to-yellow-50 p-6 rounded-2xl border-2 border-amber-200 flex flex-col md:flex-row items-center gap-6">
+            <div className="text-6xl animate-bounce">{avatar}</div>
+            <div className="text-center md:text-left flex-grow">
+              <h2 className="text-2xl font-black text-slate-800">Сайн уу, {nickname}! 👋</h2>
+              <p className="text-slate-600 mt-2 font-medium">
+                Өнөөдөр ямар дүрэм сурч, хэдэн алтан од цуглуулах уу? Gemini AI ухаалаг багшаас юуг ч хамаагүй асууж суралцаарай!
+              </p>
+              <div className="flex flex-wrap gap-2 mt-4 justify-center md:justify-start">
+                <span className="bg-white/80 px-3 py-1 rounded-full text-xs font-bold text-slate-600 border border-amber-200">✨ 2-4 дүгээр анги</span>
+                <span className="bg-white/80 px-3 py-1 rounded-full text-xs font-bold text-slate-600 border border-amber-200">🤖 Gemini AI Туслах</span>
+                <span className="bg-white/80 px-3 py-1 rounded-full text-xs font-bold text-slate-600 border border-amber-200">🎧 Сонсоод бичих</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="border border-slate-100 p-4 rounded-2xl bg-slate-50/50">
+            <h3 className="font-bold text-slate-700 text-sm mb-3">🎭 Тоглогчийн дүр солих:</h3>
+            <div className="flex flex-wrap gap-3">
+              {avatarsList.map((av, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setAvatar(av)}
+                  className={`text-3xl p-3 bg-white rounded-2xl hover:scale-110 active:scale-95 transition-all shadow-sm border-2 ${
+                    avatar === av ? 'border-amber-400 bg-amber-50 shadow-md ring-2 ring-amber-200' : 'border-slate-200'
+                  }`}
+                >
+                  {av}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-lg font-black text-slate-800 mb-4">🚀 Дасгалын цэсүүд</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <MenuCard title="Дүрэм сурах аялал" desc="Бага ангийн гол дүрмүүдийг жишээтэйгээр хялбар уншиж цээжлээрэй." icon="📖" onClick={() => onNavigate('learn')} color="border-emerald-200" btnColor="bg-emerald-500" />
+              <MenuCard title="Интерактив цээжээр бичиг" desc="Үг уншиж цээжлээд бичих эсвэл хиймэл оюунаар (AI) шинэ эх зохиолгон бичнэ." icon="🎧" onClick={() => onNavigate('dictation')} color="border-indigo-200" btnColor="bg-indigo-500" />
+              <MenuCard title="Алдаа засах тоглоом" desc="Алдаатай өгүүлбэрийг олж зөв болгон засаж, дүрмийн тайлбарыг уншина." icon="🔎" onClick={() => onNavigate('correction')} color="border-amber-200" btnColor="bg-amber-500" />
+              <MenuCard title="Хөгжилтэй сорил" desc="Дүрмийн мэдлэг сорих асуултуудад хариулж, олон одны эзэн болоорой." icon="🎯" onClick={() => onNavigate('quiz')} color="border-rose-200" btnColor="bg-rose-500" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function MenuCard({ title, desc, icon, color, btnColor, onClick }) {
+      return (
+        <div className={`p-5 rounded-2xl border-2 ${color} transition-all duration-300 flex items-start gap-4 shadow-sm bg-white`}>
+          <span className="text-4xl p-2 bg-slate-50 rounded-xl">{icon}</span>
+          <div className="space-y-1 flex-grow">
+            <h4 className="font-extrabold text-slate-800 text-base">{title}</h4>
+            <p className="text-xs text-slate-500 leading-relaxed">{desc}</p>
+            <button onClick={onClick} className={`mt-2 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1 ${btnColor}`}>
+              <span>Орох</span>
+              <SVGIcon type="chevronRight" className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // 2. ДҮРЭМ СУРАХ
+    function LearnScreen({ addStars }) {
+      const [selectedRule, setSelectedRule] = useState(GRAMMAR_RULES[0]);
+      const [readCount, setReadCount] = useState({});
+
+      const handleRead = (id) => {
+        if (!readCount[id]) {
+          setReadCount(prev => ({ ...prev, [id]: true }));
+          addStars(5, `"${selectedRule.title}" дүрмийг уншиж дуусгалаа!`);
+        }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="border-b pb-4">
+            <h2 className="text-2xl font-black text-slate-800 flex items-center gap-2">
+              <SVGIcon type="book" className="h-6 w-6 text-emerald-500" />
+              <span>Дүрмийн тайлбарууд</span>
+            </h2>
+            <p className="text-slate-500 text-sm mt-1">Дүрэм унших бүрд та 5 алтан од цуглуулна.</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="md:col-span-1 space-y-2">
+              {GRAMMAR_RULES.map((rule) => (
+                <button
+                  key={rule.id}
+                  onClick={() => setSelectedRule(rule)}
+                  className={`w-full text-left p-3.5 rounded-xl transition-all border-2 flex items-center gap-3 ${
+                    selectedRule.id === rule.id ? 'border-emerald-500 bg-emerald-50 text-slate-800' : 'border-slate-100 bg-slate-50/50 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="text-2xl">{rule.icon}</span>
+                  <span className="font-extrabold text-xs block">{rule.title}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="md:col-span-2 bg-slate-50 p-6 rounded-2xl border-2 border-slate-100 flex flex-col justify-between">
+              <div>
+                <h3 className="text-lg font-black text-slate-800 mb-3">{selectedRule.title}</h3>
+                <p className="text-slate-600 bg-white p-4 rounded-xl border border-slate-200 text-sm leading-relaxed mb-4">
+                  {selectedRule.shortExplain}
+                </p>
+                <div className="space-y-3">
+                  {selectedRule.examples.map((ex, idx) => (
+                    <div key={idx} className="bg-white p-3 rounded-xl border border-slate-100 shadow-sm space-y-1.5">
+                      <div className="flex gap-4 text-xs font-bold">
+                        <span className="text-emerald-600">✓ Зөв: {ex.correct}</span>
+                        <span className="text-rose-500">✗ Буруу: {ex.incorrect}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 bg-amber-50/50 p-1 rounded">Анхаарах: {ex.tip}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-200 flex justify-between items-center">
+                <span className="text-xs text-slate-400 font-bold">Дүрмийг цээжлээрэй.</span>
+                <button
+                  onClick={() => handleRead(selectedRule.id)}
+                  disabled={readCount[selectedRule.id]}
+                  className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1 ${
+                    readCount[selectedRule.id] ? 'bg-slate-200 text-slate-400' : 'bg-emerald-500 text-white hover:bg-emerald-600'
+                  }`}
+                >
+                  <SVGIcon type="check" className="h-3.5 w-3.5" />
+                  <span>{readCount[selectedRule.id] ? 'Ойлгосон' : 'Ойлгосон (+5 од)'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 3. ЦЭЭЖЭЭР БИЧИХ ХЭСЭГ (Gemini AI холболттой)
+    function DictationScreen({ addStars, dictationTexts, setDictationTexts }) {
+      const [selectedText, setSelectedText] = useState(dictationTexts[0]);
+      const [mode, setMode] = useState('memorize');
+      const [userInput, setUserInput] = useState('');
+      const [isRevealed, setIsRevealed] = useState(true);
+      const [result, setResult] = useState(null);
+      const [speechActive, setSpeechActive] = useState(false);
+      const [aiTopic, setAiTopic] = useState('');
+      const [aiGrade, setAiGrade] = useState('3-р анги');
+      const [isGenerating, setIsGenerating] = useState(false);
+      const [aiError, setAiError] = useState('');
+
+      const resetPractice = () => {
+        setUserInput('');
+        setIsRevealed(true);
+        setResult(null);
+      };
+
+      useEffect(() => {
+        resetPractice();
+      }, [selectedText, mode]);
+
+      const speakText = () => {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(selectedText.text);
+          utterance.lang = 'mn-MN';
+          utterance.rate = 0.70;
+          utterance.onstart = () => setSpeechActive(true);
+          utterance.onend = () => setSpeechActive(false);
+          window.speechSynthesis.speak(utterance);
+        } else {
+          alert("Таны хөтөч дуу хоолойгоор уншихыг дэмжихгүй байна.");
+        }
+      };
+
+      const checkText = () => {
+        const cleanOriginal = selectedText.text.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").replace(/\s+/g, " ").trim().toLowerCase().split(" ");
+        const cleanUser = userInput.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").replace(/\s+/g, " ").trim().toLowerCase().split(" ");
+
+        let matchCount = 0;
+        const wrongWordsList = [];
+
+        cleanOriginal.forEach((word, index) => {
+          const userWord = cleanUser[index] || "";
+          if (userWord === word) {
+            matchCount++;
+          } else {
+            wrongWordsList.push({
+              index: index + 1,
+              expected: word,
+              got: userWord || "бичээгүй"
+            });
+          }
+        });
+
+        const percent = Math.round((matchCount / cleanOriginal.length) * 100);
+        setResult({
+          matchPercent: percent,
+          wrongWords: wrongWordsList,
+          totalCount: cleanOriginal.length,
+          correctCount: matchCount
+        });
+
+        if (percent === 100) {
+          addStars(30, 'Алдаагүй бичлээ! Супер!');
+        } else if (percent >= 80) {
+          addStars(15, 'Маш сайн ажиллалаа!');
+        } else {
+          addStars(5, 'Дуусгасанд баярлалаа, бататгаад дахин оролдоорой.');
+        }
+      };
+
+      const generateAiDictation = async () => {
+        if (!aiTopic.trim()) {
+          setAiError('Сэдвээ оруулна уу!');
+          return;
+        }
+
+        setIsGenerating(true);
+        setAiError('');
+
+        const systemPrompt = `Монгол хэлний 2-4 дүгээр ангийн багшийн дүрээр ажиллана.
+Сурагчийн оруулсан сэдэвт тохирсон 30-40 үгтэй цээжээр бичих богино, сонирхолтой эх зохионо уу.
+Дүрмийн болон үг зүйн алдаагүй байх ёстой. Зөвхөн JSON форматаар дараах хэлбэртэй буцаана:
+{
+  "title": "Хичээлийн гарчиг",
+  "text": "Цээжээр бичих текст энд байна.",
+  "focus": "Энэхүү бичвэрт сурах гол дүрэм (Жишээ нь: Эгшиг зохицох хууль)",
+  "grade": "Сонгосон анги"
+}`;
+
+        try {
+          const res = await callGeminiAPI(`Анги: ${aiGrade}, Сэдэв: "${aiTopic}"`, systemPrompt, true);
+          const generated = JSON.parse(res);
+          const newDoc = {
+            id: Date.now(),
+            title: `✨ AI: ${generated.title}`,
+            text: generated.text,
+            grade: generated.grade || aiGrade,
+            focus: generated.focus || "AI Дүрэм"
+          };
+          setDictationTexts(prev => [newDoc, ...prev]);
+          setSelectedText(newDoc);
+          setAiTopic('');
+          addStars(10, 'AI-аар шинэ эх зохиож бэлдлээ!');
+        } catch (e) {
+          setAiError('Шидэт цээжээр бичлэг үүсгэхэд алдаа гарлаа. Дахин оролдоно уу.');
+        } finally {
+          setIsGenerating(false);
+        }
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between border-b pb-4 gap-2">
+            <div>
+              <h2 className="text-2xl font-black text-slate-800 flex items-center gap-2">
+                <SVGIcon type="volume" className="h-6 w-6 text-indigo-500" />
+                <span>Интерактив цээжээр бичиг</span>
+              </h2>
+            </div>
+            
+            <div className="flex bg-slate-100 p-1 rounded-xl self-start">
+              <button onClick={() => setMode('memorize')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${mode === 'memorize' ? 'bg-indigo-500 text-white' : 'text-slate-600'}`}>
+                👀 Цээжлээд бичих
+              </button>
+              <button onClick={() => setMode('speech')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${mode === 'speech' ? 'bg-indigo-500 text-white' : 'text-slate-600'}`}>
+                🎧 Сонсоод бичих
+              </button>
+            </div>
+          </div>
+
+          {/* AI Үүсгүүр */}
+          <div className="bg-gradient-to-r from-purple-100 to-indigo-100 p-5 rounded-2xl border-2 border-indigo-200">
+            <h4 className="font-extrabold text-indigo-950 text-sm flex items-center gap-1 mb-1">
+              <SVGIcon type="sparkles" className="h-4 w-4 text-purple-600" />
+              <span>✨ AI Шидэт Цээжээр Бичиг Үүсгэгч</span>
+            </h4>
+            <p className="text-xs text-indigo-800 mb-3">Хүүхдийнхээ сонирхдог сэдвийг оруулан, Gemini-ээр тусгай дасгал бэлдүүлээрэй!</p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={aiTopic}
+                onChange={(e) => setAiTopic(e.target.value)}
+                placeholder="Сэдэв: сансар, ан амьтад, миний тоглоом..."
+                className="flex-grow px-4 py-2 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-400"
+                disabled={isGenerating}
+              />
+              <select value={aiGrade} onChange={(e) => setAiGrade(e.target.value)} className="px-3 py-2 rounded-xl text-sm font-bold bg-white" disabled={isGenerating}>
+                <option value="2-р анги">2-р анги</option>
+                <option value="3-р анги">3-р анги</option>
+                <option value="4-р анги">4-р анги</option>
+              </select>
+              <button onClick={generateAiDictation} disabled={isGenerating} className="bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1">
+                {isGenerating ? <span className="animate-spin">🌀</span> : null}
+                <span>Эх үүсгэх ✨</span>
+              </button>
+            </div>
+            {aiError && <p className="text-rose-500 text-xs font-bold mt-2">{aiError}</p>}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-2 md:col-span-1 max-h-[300px] overflow-y-auto pr-1">
+              <p className="text-xs font-bold text-slate-500 uppercase">Дасгал сонгох:</p>
+              {dictationTexts.map((text) => (
+                <button
+                  key={text.id}
+                  onClick={() => setSelectedText(text)}
+                  className={`w-full text-left p-3 rounded-xl border-2 transition-all flex flex-col gap-1 ${
+                    selectedText.id === text.id ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-100 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="font-extrabold text-slate-800 text-xs truncate w-full">{text.title}</span>
+                  <span className="text-[10px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full self-start">{text.grade}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="md:col-span-2 space-y-4">
+              {mode === 'memorize' ? (
+                <div className="bg-amber-50/70 p-4 rounded-2xl border border-amber-100 relative">
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-[11px] font-bold text-amber-700">💡 Уншиж цээжлээд нүдийг хааж байгаад бичээрэй!</span>
+                    <button onClick={() => setIsRevealed(!isRevealed)} className="bg-white p-1 rounded-lg text-xs font-bold flex items-center gap-1 border">
+                      <SVGIcon type={isRevealed ? "eyeOff" : "eye"} className="h-3 w-3" />
+                      <span>{isRevealed ? "нуух" : "харах"}</span>
+                    </button>
+                  </div>
+                  {isRevealed ? (
+                    <p className="text-slate-800 font-bold text-sm bg-white p-3 rounded-xl">{selectedText.text}</p>
+                  ) : (
+                    <p className="text-xs text-center text-slate-400 p-4">Эхийг нуусан байна. Доор бичээрэй.</p>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-indigo-50 p-4 rounded-2xl flex items-center justify-between">
+                  <span className="text-xs font-bold text-indigo-900">Унших товчийг даран сонсоод бичнэ үү.</span>
+                  <button onClick={speakText} className="bg-indigo-600 text-white font-bold text-xs px-4 py-2 rounded-xl flex items-center gap-1">
+                    <span>Уншуулах</span>
+                    <SVGIcon type="volume" className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <textarea
+                value={userInput}
+                onChange={(e) => setUserInput(e.target.value)}
+                placeholder="Энд алдаагүй бичээрэй..."
+                rows={4}
+                className="w-full p-4 rounded-2xl border-2 border-slate-200 outline-none focus:border-indigo-500 text-sm font-medium"
+              />
+
+              <div className="flex gap-2 justify-end">
+                <button onClick={resetPractice} className="bg-slate-100 text-slate-600 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1">
+                  <SVGIcon type="refresh" className="h-3.5 w-3.5" />
+                  <span>Шинэчлэх</span>
+                </button>
+                <button onClick={checkText} disabled={!userInput.trim()} className="bg-indigo-600 text-white font-bold text-xs px-5 py-2 rounded-xl">
+                  Шалгах
+                </button>
+              </div>
+
+              {result && (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-bold text-slate-700">Үнэлгээ:</span>
+                    <span className="text-xl font-black text-indigo-600">{result.matchPercent}%</span>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-600">Зөв үг: {result.correctCount} / Нийт: {result.totalCount}</p>
+                  {result.wrongWords.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-rose-500">Засах үгс:</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {result.wrongWords.slice(0, 4).map((w, idx) => (
+                          <div key={idx} className="bg-rose-50 p-2 rounded-lg text-xs">
+                            <span className="text-emerald-700 font-bold">Зөв нь: {w.expected}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 4. АЛДАА ЗАСАГЧ
+    function CorrectionScreen({ addStars }) {
+      const [currentIdx, setCurrentIdx] = useState(0);
+      const [userCorrection, setUserCorrection] = useState('');
+      const [showExplanation, setShowExplanation] = useState(false);
+      const [feedback, setFeedback] = useState(null);
+
+      const challenge = SPELLING_CHALLENGES[currentIdx];
+
+      const checkAnswer = () => {
+        if (userCorrection.trim().toLowerCase() === challenge.correctWord.trim().toLowerCase()) {
+          setFeedback('correct');
+          addStars(10, 'Алдааг оллоо!');
+          setShowExplanation(true);
+        } else {
+          setFeedback('wrong');
+        }
+      };
+
+      const handleNext = () => {
+        setUserCorrection('');
+        setFeedback(null);
+        setShowExplanation(false);
+        setCurrentIdx((prev) => (prev + 1) % SPELLING_CHALLENGES.length);
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="border-b pb-4 flex justify-between items-center">
+            <h2 className="text-2xl font-black text-slate-800">Алдааг засаж сураарай</h2>
+            <span className="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">{currentIdx + 1} / {SPELLING_CHALLENGES.length}</span>
+          </div>
+
+          <div className="bg-slate-50 p-6 rounded-2xl border-2 border-slate-100 space-y-4">
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold bg-amber-200 px-2 py-0.5 rounded text-amber-900">{challenge.level}</span>
+              <p className="text-lg font-black text-slate-800 bg-white p-4 rounded-xl text-center shadow-inner">"{challenge.sentence}"</p>
+            </div>
+
+            <div className="max-w-md mx-auto space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-500 block mb-1">Өгүүлбэр дэх "{challenge.mistake}" үгийг зөвөөр бичнэ үү:</label>
+                <input
+                  type="text"
+                  value={userCorrection}
+                  onChange={(e) => setUserCorrection(e.target.value)}
+                  placeholder="Зөв үгийг оруул..."
+                  className="w-full px-4 py-3 rounded-xl border-2 text-center font-bold outline-none focus:border-amber-500"
+                  disabled={feedback === 'correct'}
+                />
+              </div>
+
+              <div className="flex gap-2">
+                {feedback !== 'correct' ? (
+                  <button onClick={checkAnswer} className="w-full bg-amber-500 text-white font-bold text-xs py-3 rounded-xl">Шалгах</button>
+                ) : (
+                  <button onClick={handleNext} className="w-full bg-emerald-500 text-white font-bold text-xs py-3 rounded-xl">Дараагийн дасгал</button>
+                )}
+              </div>
+            </div>
+
+            {feedback && (
+              <div className={`p-4 rounded-xl text-xs font-bold ${feedback === 'correct' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                {feedback === 'correct' ? '✓ Маш сайн байна! Алдааг зөв засчээ.' : '✗ Оролдлого буруу байна. Дахин бодоорой.'}
+              </div>
+            )}
+
+            {showExplanation && (
+              <div className="bg-yellow-50 p-4 rounded-xl text-xs border border-yellow-200">
+                <span className="font-bold text-amber-800">📖 Багшийн тайлбар:</span> {challenge.explanation}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // 5. ДҮРМИЙН СОРИЛ
+    function QuizScreen({ addStars }) {
+      const [currentIdx, setCurrentIdx] = useState(0);
+      const [selectedOption, setSelectedOption] = useState(null);
+      const [isSubmitted, setIsSubmitted] = useState(false);
+      const [score, setScore] = useState(0);
+      const [quizFinished, setQuizFinished] = useState(false);
+
+      const quiz = QUIZ_QUESTIONS[currentIdx];
+
+      const handleSubmit = () => {
+        setIsSubmitted(true);
+        if (selectedOption === quiz.answer) {
+          setScore(prev => prev + 1);
+          addStars(10, 'Сорилд зөв хариуллаа!');
+        }
+      };
+
+      const handleNext = () => {
+        setSelectedOption(null);
+        setIsSubmitted(false);
+        if (currentIdx + 1 < QUIZ_QUESTIONS.length) {
+          setCurrentIdx(prev => prev + 1);
+        } else {
+          setQuizFinished(true);
+        }
+      };
+
+      const restart = () => {
+        setCurrentIdx(0);
+        setSelectedOption(null);
+        setIsSubmitted(false);
+        setScore(0);
+        setQuizFinished(false);
+      };
+
+      if (quizFinished) {
+        return (
+          <div className="text-center py-10 space-y-6">
+            <span className="text-6xl">🏆</span>
+            <h3 className="text-2xl font-black text-slate-800">Сорил дууслаа!</h3>
+            <div className="max-w-xs mx-auto bg-slate-50 p-4 rounded-xl border text-sm font-bold">
+              Зөв хариулт: <span className="text-rose-500">{score} / {QUIZ_QUESTIONS.length}</span>
+            </div>
+            <button onClick={restart} className="bg-rose-500 text-white font-bold text-xs px-6 py-3 rounded-xl">Дахин тоглох</button>
+          </div>
+        );
+      }
+
+      return (
+        <div className="space-y-6">
+          <div className="border-b pb-4 flex justify-between items-center">
+            <h2 className="text-2xl font-black text-slate-800">Мэдлэг шалгах сорил</h2>
+            <span className="text-xs font-bold bg-rose-100 text-rose-800 px-3 py-1 rounded-full">{currentIdx + 1} / {QUIZ_QUESTIONS.length}</span>
+          </div>
+
+          <div className="bg-slate-50 p-6 rounded-2xl border-2 border-slate-100 space-y-6">
+            <h3 className="text-lg font-black text-slate-800 text-center">"{quiz.question}"</h3>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {quiz.options.map((opt, i) => {
+                const isSelected = opt === selectedOption;
+                const isCorrect = opt === quiz.answer;
+                let c = "bg-white border-slate-200 hover:bg-slate-50";
+                if (isSelected) c = "border-rose-400 bg-rose-50 text-rose-800";
+                if (isSubmitted) {
+                  if (isCorrect) c = "bg-emerald-100 border-emerald-400 text-emerald-800";
+                  else if (isSelected) c = "bg-rose-100 border-rose-400 text-rose-800";
+                }
+
+                return (
+                  <button key={i} disabled={isSubmitted} onClick={() => setSelectedOption(opt)} className={`p-4 rounded-xl border-2 font-bold text-sm text-left transition-all ${c}`}>
+                    {opt}
+                  </button>
+                );
+              })}
+            </div>
+
+            {isSubmitted && (
+              <p className="text-xs font-bold text-amber-700 bg-amber-50 p-3 rounded-xl">💡 Зөвлөмж: {quiz.tip}</p>
+            )}
+
+            <div className="flex justify-center">
+              {!isSubmitted ? (
+                <button onClick={handleSubmit} disabled={!selectedOption} className="bg-rose-500 text-white font-bold text-xs px-6 py-2.5 rounded-xl">Илгээх</button>
+              ) : (
+                <button onClick={handleNext} className="bg-emerald-500 text-white font-bold text-xs px-6 py-2.5 rounded-xl">Дараагийнх</button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // 6. ✨ AI ТУСЛАХ БАГШ (Gemini API)
+    function AiTutorScreen() {
+      const [messages, setMessages] = useState([
+        { id: 1, sender: 'ai', text: 'Сайн уу! 🐼 Би чиний ухаалаг туслах багш байна. Надаас монгол хэлний зөв бичих дүрмийн тухай дуртай зүйлээ асуугаарай!' }
+      ]);
+      const [input, setInput] = useState('');
+      const [isTyping, setIsTyping] = useState(false);
+
+      const sendMessage = async () => {
+        if (!input.trim()) return;
+        const userMsg = { id: Date.now(), sender: 'user', text: input };
+        setMessages(prev => [...prev, userMsg]);
+        setInput('');
+        setIsTyping(true);
+
+        const sysPrompt = `Монгол хэлний 2-4 дүгээр ангийн багшийн дүрээр ажиллана.
+Хүүхдийн асуултад маш эелдэг, тоглоом хэлбэрээр, хөөрхөн эможи ашиглан маш товч хариулна. Хэт урт нуршуу хариулж болохгүй.`;
+
+        try {
+          const res = await callGeminiAPI(input, sysPrompt);
+          setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'ai', text: res || "Ойлгосонгүй, асуултаа тодруулна уу. 😊" }]);
+        } catch (e) {
+          setMessages(prev => [...prev, { id: Date.now() + 1, sender: 'ai', text: "Холболтонд алдаа гарлаа. Дахин асуугаарай. 😉" }]);
+        } finally {
+          setIsTyping(false);
+        }
+      };
+
+      return (
+        <div className="space-y-4">
+          <div className="border-b pb-4">
+            <h2 className="text-2xl font-black text-purple-900 flex items-center gap-2">
+              <SVGIcon type="sparkles" className="h-6 w-6 text-purple-600" />
+              <span>Gemini AI Ухаалаг Багш</span>
+            </h2>
+          </div>
+
+          <div className="border border-purple-100 rounded-3xl bg-slate-50 flex flex-col h-[380px] overflow-hidden">
+            <div className="flex-grow p-4 overflow-y-auto space-y-3">
+              {messages.map((m) => (
+                <div key={m.id} className={`flex ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[80%] rounded-2xl p-3 text-xs font-bold leading-relaxed ${m.sender === 'user' ? 'bg-purple-600 text-white' : 'bg-white border text-slate-800'}`}>
+                    {m.text}
+                  </div>
+                </div>
+              ))}
+              {isTyping && <p className="text-[10px] text-purple-500 animate-pulse">Багш бичиж байна...</p>}
+            </div>
+
+            <div className="p-2.5 bg-white border-t flex gap-2">
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                placeholder="Жишээ нь: 'үзхээр' гэдэг үг зөв үү?"
+                className="flex-grow px-3 py-2 rounded-xl text-xs border outline-none focus:ring-1"
+              />
+              <button onClick={sendMessage} className="bg-purple-600 text-white p-2 rounded-xl">
+                <SVGIcon type="send" className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // React аппликейшныг DOM руу оруулах
+    const root = document.getElementById('root');
+    const reactRoot = ReactDOM.createRoot(root);
+    reactRoot.render(<App />);
+  </script>
+</body>
+</html>
